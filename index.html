@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zip → Text Tree · Clinton Tech</title>
+<style>
+:root {
+  --paper: #F4F1E6; --paper-2: #ECE8D6; --paper-3: #E3DEC8;
+  --ink: #101210; --ink-2: #38382F; --ink-3: #6E6E62; --ink-4: #9A9A8C;
+  --hair: #C9C4AC; --hair-2: #DBD6BE; --rust: #A8432A;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0; background-image: linear-gradient(to right, rgba(16,18,16,.028) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,18,16,.028) 1px, transparent 1px); background-size: 32px 32px; pointer-events: none; z-index: 0; }
+.page { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 48px 32px 80px; }
+
+/* Masthead */
+.masthead { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: start; padding-bottom: 24px; }
+.logo { width: 72px; height: 72px; flex-shrink: 0; }
+.logo svg { width: 100%; height: 100%; display: block; }
+.eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px; }
+h1 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 8px; color: var(--ink); }
+h1 .arrow { font-family: var(--mono); font-size: 0.72em; color: var(--ink-3); vertical-align: 0.06em; padding: 0 0.18em; }
+.sub { font-size: 14px; color: var(--ink-2); max-width: 54ch; margin: 0; }
+.meta { font-family: var(--mono); font-size: 11px; display: grid; grid-template-columns: auto auto; gap: 4px 14px; margin: 0; padding-top: 8px; color: var(--ink-3); }
+.meta dt { text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px; }
+.meta dd { margin: 0; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.rule { border: none; border-top: 1px solid var(--hair); margin: 0 0 40px; }
+
+/* Dropzone */
+#dropzone { position: relative; border: 1px solid var(--hair); background: var(--paper); padding: 88px 40px 76px; text-align: center; cursor: pointer; transition: background .18s, border-color .18s; margin-bottom: 40px; }
+#dropzone:hover, #dropzone.drag { background: var(--paper-2); border-color: var(--ink-3); }
+#dropzone.drag { border-color: var(--rust); }
+#dropzone input[type=file] { display: none; }
+.dz-index, .dz-hint { position: absolute; font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; color: var(--ink-3); text-transform: uppercase; }
+.dz-index { top: 16px; left: 16px; }
+.dz-hint { bottom: 16px; right: 16px; }
+.dz-title { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.1; margin: 0 0 12px; color: var(--ink); letter-spacing: -0.01em; }
+.dz-sub { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--ink-3); text-transform: uppercase; margin: 0 0 32px; }
+.dz-action { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; transition: background .15s, color .15s; }
+#dropzone:hover .dz-action { background: transparent; color: var(--ink); }
+.dz-action svg { width: 14px; height: 14px; }
+.corner { position: absolute; width: 14px; height: 14px; border: 1px solid var(--ink); }
+.corner.tl { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+.corner.tr { top: -1px; right: -1px; border-left: none; border-bottom: none; }
+.corner.bl { bottom: -1px; left: -1px; border-right: none; border-top: none; }
+.corner.br { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+/* Results */
+#results { display: none; }
+#results.show { display: block; }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--hair); margin-bottom: 24px; }
+.stat { padding: 20px 18px 18px; border-right: 1px solid var(--hair-2); position: relative; min-width: 0; }
+.stat:last-child { border-right: none; }
+.stat .idx { position: absolute; top: 8px; right: 10px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; color: var(--ink-4); }
+.stat .label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 12px; }
+.stat .value { font-family: var(--serif); font-size: 26px; line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stat .value.small { font-size: 13px; font-family: var(--mono); word-break: break-all; line-height: 1.4; letter-spacing: 0.01em; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--hair); border-bottom: none; background: var(--paper); }
+.tool { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: none; border-right: 1px solid var(--hair-2); background: transparent; color: var(--ink-2); font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; transition: background .12s, color .12s; }
+.tool:hover { background: var(--paper-2); color: var(--ink); }
+.tool:active { background: var(--paper-3); }
+.tool svg { width: 12px; height: 12px; flex-shrink: 0; }
+.tool.primary { color: var(--ink); font-weight: 600; }
+.tool:disabled { opacity: 0.4; cursor: not-allowed; }
+.search { flex: 1; min-width: 180px; position: relative; border-right: none; }
+.search input { width: 100%; height: 100%; border: none; background: transparent; padding: 10px 16px 10px 36px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--ink); outline: none; }
+.search input:focus { background: var(--paper-2); }
+.search input::placeholder { color: var(--ink-4); text-transform: uppercase; letter-spacing: 0.12em; font-size: 10px; }
+.search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; color: var(--ink-3); pointer-events: none; }
+.tree-panel { border: 1px solid var(--hair); background: var(--paper); max-height: 62vh; overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.tree-panel::-webkit-scrollbar { width: 10px; height: 10px; }
+.tree-panel::-webkit-scrollbar-track { background: var(--paper-2); }
+.tree-panel::-webkit-scrollbar-thumb { background: var(--hair); border: 2px solid var(--paper-2); }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree { padding: 8px 0; }
+.tree ul { display: none; }
+.tree li.open > ul { display: block; }
+.tree .row { display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 0; cursor: default; white-space: nowrap; }
+.tree li.dir > .row { cursor: pointer; }
+.tree .row:hover { background: var(--paper-2); }
+.tree .toggle { background: none; border: none; padding: 0; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink-3); flex-shrink: 0; transition: transform .12s; }
+.tree li.open > .row .toggle { transform: rotate(90deg); }
+.tree .toggle svg { width: 8px; height: 8px; }
+.tree .spacer { width: 16px; height: 16px; display: inline-block; flex-shrink: 0; }
+.tree .icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; }
+.tree .icon svg { width: 14px; height: 14px; }
+.tree li.dir > .row .icon { color: var(--ink); }
+.tree .name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.tree li.dir > .row .name { font-weight: 600; }
+.tree .meta { margin-left: auto; padding-top: 0; color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; display: flex; gap: 14px; padding-left: 20px; flex-shrink: 0; }
+.tree .empty { padding: 48px; text-align: center; color: var(--ink-3); font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* Toast */
+.toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--ink); color: var(--paper); padding: 10px 20px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s; pointer-events: none; z-index: 100; max-width: 92vw; }
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* Colophon */
+.colophon { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--hair); font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+
+@media (max-width: 720px) {
+  .page { padding: 28px 20px 60px; }
+  .masthead { grid-template-columns: auto 1fr; }
+  .masthead .meta { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; grid-auto-flow: column; padding-top: 16px; }
+  .meta dt { display: block; }
+  .meta dd { text-align: left; }
+  h1 { font-size: 32px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stat { border-bottom: 1px solid var(--hair-2); }
+  .stat:nth-child(2n) { border-right: none; }
+  .stat:last-child { grid-column: 1 / -1; border-bottom: none; }
+  .toolbar .search { border-top: 1px solid var(--hair-2); width: 100%; flex-basis: 100%; }
+  .search input { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- SVG icon library -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chev" viewBox="0 0 8 8"><path d="M2 1l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.5 4.5v8h13v-7H8L6.5 4H1.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z M9 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 11V3M5 6l3-3 3 3M2 13h12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 3v8M5 8l3 3 3-3M2 13h12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-extract" viewBox="0 0 16 16"><path d="M1.5 5.5v8h13v-8M8 1.5v7M5 5.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-date" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-size" viewBox="0 0 16 16"><path d="M2 3v10M14 3v10M4.5 8h7M6 6l-2 2 2 2M10 6l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4M4 2l4 4 4-4M4 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4M4 14l4-4 4 4M4 6l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 10.5L14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 1 1.5 3.5M3 4v3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div class="logo">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <rect x="4" y="4" width="112" height="112" rx="30" fill="#F4F1E6"/>
+        <g fill="none" stroke="#101210" stroke-width="5" stroke-linecap="round">
+          <circle cx="60" cy="60" r="27"/>
+          <ellipse cx="60" cy="60" rx="13" ry="27"/>
+          <path d="M33 60h54M38 44h44M38 76h44"/>
+          <ellipse cx="60" cy="60" rx="48" ry="17" transform="rotate(-18 60 60)"/>
+        </g>
+        <circle cx="103" cy="45" r="5" fill="#101210"/>
+      </svg>
+    </div>
+    <div class="title-block">
+      <div class="eyebrow">CLINTON TECH · UTILITY Nº 001</div>
+      <h1>Zip<span class="arrow">→</span>Text Tree</h1>
+      <p class="sub">Turn any ZIP archive into a clean, readable folder listing. Runs entirely in your browser — your files are never uploaded.</p>
+    </div>
+    <dl class="meta">
+      <dt>BUILD</dt><dd>2.0</dd>
+      <dt>RUNTIME</dt><dd>Browser</dd>
+      <dt>UPLOADS</dt><dd>None</dd>
+    </dl>
+  </header>
+
+  <hr class="rule">
+
+  <main>
+    <section id="dropzone" tabindex="0" role="button" aria-label="Select a ZIP file">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      <div class="dz-index">Nº 001 / INPUT</div>
+      <div class="dz-hint">ZIP only</div>
+      <input type="file" id="fileInput" accept=".zip,application/zip">
+      <h2 class="dz-title">Drop a ZIP archive here</h2>
+      <p class="dz-sub">or select a file from your device</p>
+      <div class="dz-action"><svg><use href="#i-upload"/></svg> Select file</div>
+    </section>
+
+    <section id="results">
+      <div class="stats" id="stats"></div>
+      <div class="toolbar">
+        <button class="tool primary" id="downloadTxt"><svg><use href="#i-download"/></svg> Download TXT</button>
+        <button class="tool" id="extractBtn"><svg><use href="#i-extract"/></svg> Extract</button>
+        <button class="tool" id="toggleDates"><svg><use href="#i-date"/></svg> <span id="datesLabel">Show dates</span></button>
+        <button class="tool" id="toggleSizes"><svg><use href="#i-size"/></svg> <span id="sizesLabel">Hide sizes</span></button>
+        <button class="tool" id="expandAll"><svg><use href="#i-expand"/></svg> Expand</button>
+        <button class="tool" id="collapseAll"><svg><use href="#i-collapse"/></svg> Collapse</button>
+        <button class="tool" id="newZip"><svg><use href="#i-reset"/></svg> New</button>
+        <div class="search">
+          <svg><use href="#i-search"/></svg>
+          <input type="text" id="searchInput" placeholder="Filter by name">
+        </div>
+      </div>
+      <div class="tree-panel"><ul class="tree" id="tree"></ul></div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <span>Clinton Tech</span>
+    <span>Files stay on your device</span>
+    <span>Nº 001</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+
+  const state = {
+    zip: null, name: "",
+    root: null,
+    totalFiles: 0, totalSize: 0, totalCompressed: 0,
+    showDates: false, showSizes: true,
+    filter: ""
+  };
+
+  const RESERVED_WIN = new Set([
+    "CON","PRN","AUX","NUL",
+    ...Array.from({length: 9}, (_, i) => `COM${i + 1}`),
+    ...Array.from({length: 9}, (_, i) => `LPT${i + 1}`)
+  ]);
+
+  function safeParts(name) {
+    const parts = [];
+    for (let p of name.replace(/\\/g, "/").split("/")) {
+      if (p === "" || p === ".") continue;
+      if (p === "..") p = "_up_";
+      p = p.replace(/[<>:"|?*\x00-\x1f]/g, "_").trim().replace(/\.+$/, "");
+      if (!p) p = "_";
+      if (RESERVED_WIN.has(p.split(".")[0].toUpperCase())) p = "_" + p;
+      parts.push(p);
+    }
+    return parts;
+  }
+
+  function humanSize(n) {
+    if (n < 1024) return n + " B";
+    let v = n;
+    for (const u of ["KB","MB","GB","TB"]) {
+      v /= 1024;
+      if (v < 1024 || u === "TB") return v.toFixed(1) + " " + u;
+    }
+    return n + " B";
+  }
+
+  function formatDate(d) {
+    if (!(d instanceof Date) || isNaN(d)) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function toast(msg, ms = 2600) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove("show"), ms);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function makeNode(name, isDir) {
+    return { name, isDir, size: 0, compressed: 0, date: null,
+             children: new Map(), nFiles: 0, totalSize: 0 };
+  }
+
+  function childNode(parent, name, isDir) {
+    let node = parent.children.get(name);
+    if (!node) {
+      node = makeNode(name, isDir);
+      parent.children.set(name, node);
+    } else if (isDir) {
+      node.isDir = true;
+    }
+    return node;
+  }
+
+  function aggregate(node) {
+    let files = 0, size = 0;
+    for (const c of node.children.values()) {
+      if (c.isDir) {
+        const r = aggregate(c);
+        files += r[0]; size += r[1];
+      } else {
+        files += 1; size += c.size;
+      }
+    }
+    node.nFiles = files; node.totalSize = size;
+    return [files, size];
+  }
+
+  function countDirs(node) {
+    let c = 0;
+    for (const ch of node.children.values()) if (ch.isDir) c += 1 + countDirs(ch);
+    return c;
+  }
+
+  function sortedChildren(node) {
+    return [...node.children.values()].sort((a, b) => {
+      if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+  }
+
+  function matchesFilter(node, f) {
+    if (node.name.toLowerCase().includes(f)) return true;
+    for (const ch of node.children.values()) if (matchesFilter(ch, f)) return true;
+    return false;
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    if (!/\.zip$/i.test(file.name) && file.type !== "application/zip") {
+      toast("Please select a .zip file");
+      return;
+    }
+    if (typeof JSZip === "undefined") {
+      toast("The ZIP reader did not load. Check your connection and reload", 4000);
+      return;
+    }
+    try {
+      const zip = await JSZip.loadAsync(file);
+      const root = makeNode("", true);
+      let totalCompressed = 0;
+
+      zip.forEach((path, entry) => {
+        const parts = path.replace(/\\/g, "/").split("/").filter((p) => p && p !== ".");
+        if (!parts.length) return;
+        let node = root;
+        parts.forEach((part, i) => {
+          node = childNode(node, part, i < parts.length - 1 || entry.dir);
+        });
+        // ZIP stores local clock time; JSZip reads it as UTC, so shift it back
+        if (entry.date) node.date = new Date(entry.date.getTime() + entry.date.getTimezoneOffset() * 60000);
+        if (!entry.dir) {
+          node.size = (entry._data && entry._data.uncompressedSize) || 0;
+          node.compressed = (entry._data && entry._data.compressedSize) || 0;
+          totalCompressed += node.compressed;
+        }
+      });
+
+      const [totalFiles, totalSize] = aggregate(root);
+      Object.assign(state, { zip, root, name: file.name, totalFiles, totalSize, totalCompressed, filter: "" });
+      $("#searchInput").value = "";
+      renderStats();
+      renderTree();
+      $("#results").classList.add("show");
+      $("#dropzone").style.display = "none";
+    } catch (err) {
+      console.error(err);
+      toast(/encrypt/i.test(err.message) ? "Password-protected ZIPs are not supported" : "Could not read this ZIP file", 3500);
+    }
+  }
+
+  function renderStats() {
+    const items = [
+      ["Archive", state.name, true],
+      ["Files", state.totalFiles.toLocaleString()],
+      ["Folders", countDirs(state.root).toLocaleString()],
+      ["Unpacked", humanSize(state.totalSize)],
+      ["Packed", humanSize(state.totalCompressed)]
+    ];
+    $("#stats").replaceChildren(...items.map(([label, value, small], i) => {
+      const box = el("div", "stat");
+      box.append(el("div", "idx", "0" + (i + 1)), el("div", "label", label), el("div", small ? "value small" : "value", value));
+      return box;
+    }));
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;   // names from the ZIP are never read as HTML
+    return e;
+  }
+
+  function icon(id) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    const use = document.createElementNS(ns, "use");
+    use.setAttribute("href", "#" + id);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function renderNode(node, depth, f, showAll) {
+    const li = el("li", node.isDir ? "dir" : "file");
+    const row = el("div", "row");
+    row.style.paddingLeft = (10 + depth * 16) + "px";
+    let toggle;
+    if (node.isDir) {
+      toggle = el("button", "toggle");
+      toggle.setAttribute("aria-label", "Open or close folder");
+      toggle.appendChild(icon("i-chev"));
+      row.addEventListener("click", () => li.classList.toggle("open"));
+    } else {
+      toggle = el("span", "spacer");
+    }
+    const ic = el("span", "icon");
+    ic.appendChild(icon(node.isDir ? "i-folder" : "i-file"));
+    const meta = el("span", "meta");
+    if (node.isDir) meta.appendChild(el("span", "", node.nFiles + (node.nFiles === 1 ? " file" : " files")));
+    if (state.showSizes) meta.appendChild(el("span", "", humanSize(node.isDir ? node.totalSize : node.size)));
+    if (state.showDates) meta.appendChild(el("span", "", formatDate(node.date)));
+    row.append(toggle, ic, el("span", "name", node.name), meta);
+    li.appendChild(row);
+
+    if (node.isDir) {
+      const ul = el("ul");
+      const all = showAll || (f && node.name.toLowerCase().includes(f));
+      for (const child of sortedChildren(node)) {
+        if (f && !all && !matchesFilter(child, f)) continue;
+        ul.appendChild(renderNode(child, depth + 1, f, all));
+      }
+      li.appendChild(ul);
+      if (f || depth === 0) li.classList.add("open");
+    }
+    return li;
+  }
+
+  function renderTree() {
+    const f = state.filter;
+    const items = sortedChildren(state.root)
+      .filter((n) => !f || matchesFilter(n, f))
+      .map((n) => renderNode(n, 0, f, false));
+    if (!items.length) items.push(el("li", "empty", f ? "No matches" : "This archive is empty"));
+    $("#tree").replaceChildren(...items);
+  }
+
+  function textTree() {
+    const lines = [
+      state.name,
+      `${state.totalFiles} files · ${countDirs(state.root)} folders · ${humanSize(state.totalSize)}`,
+      ""
+    ];
+    (function walk(node, prefix) {
+      const kids = sortedChildren(node);
+      kids.forEach((c, i) => {
+        const last = i === kids.length - 1;
+        let line = prefix + (last ? "└── " : "├── ") + c.name + (c.isDir ? "/" : "");
+        if (state.showSizes) line += "  (" + humanSize(c.isDir ? c.totalSize : c.size) + ")";
+        if (state.showDates && c.date) line += "  " + formatDate(c.date);
+        lines.push(line);
+        if (c.isDir) walk(c, prefix + (last ? "    " : "│   "));
+      });
+    })(state.root, "");
+    return lines.join("\n") + "\n";
+  }
+
+  // Extract: into a folder where the browser allows it, otherwise (most phones) as a ZIP with safe names
+  async function extract() {
+    const btn = $("#extractBtn");
+    const base = safeParts(state.name.replace(/\.zip$/i, "")).join("_") || "archive";
+    const used = new Set();
+    const files = Object.values(state.zip.files).filter((e) => !e.dir).map((entry) => {
+      // unsafeOriginalName keeps "..", which safeParts turns into "_up_"
+      const parts = safeParts(entry.unsafeOriginalName || entry.name);
+      if (!parts.length) parts.push("_");
+      const leaf = parts[parts.length - 1];
+      for (let n = 2; used.has(parts.join("/").toLowerCase()); n++) parts[parts.length - 1] = n + "_" + leaf;
+      used.add(parts.join("/").toLowerCase());
+      return { entry, parts };
+    });
+    btn.disabled = true;
+    try {
+      if (window.showDirectoryPicker) {
+        const picked = await window.showDirectoryPicker({ mode: "readwrite" });
+        const top = await picked.getDirectoryHandle(base, { create: true });
+        let failed = 0;
+        for (const { entry, parts } of files) {
+          try {
+            let dir = top;
+            for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+            const handle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+            const out = await handle.createWritable();
+            await out.write(await entry.async("blob"));
+            await out.close();
+          } catch (e) { console.error(e); failed++; }
+        }
+        toast(failed ? `Extracted, but ${failed} files failed` : `Extracted ${files.length} files`, 3500);
+      } else {
+        toast("Preparing a safe copy…");
+        const out = new JSZip();
+        for (const { entry, parts } of files) out.file(parts.join("/"), await entry.async("uint8array"), { date: entry.date });
+        downloadBlob(await out.generateAsync({ type: "blob", compression: "DEFLATE" }), base + "-safe.zip");
+        toast("This browser cannot write folders, so a ZIP was downloaded", 4000);
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") { console.error(err); toast("Extract failed"); }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  const dz = $("#dropzone"), input = $("#fileInput");
+  dz.addEventListener("click", (e) => { if (e.target !== input) input.click(); });
+  dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+  input.addEventListener("change", () => { handleFile(input.files[0]); input.value = ""; });
+  ["dragenter", "dragover"].forEach((t) => dz.addEventListener(t, (e) => { e.preventDefault(); dz.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach((t) => dz.addEventListener(t, () => dz.classList.remove("drag")));
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); });
+
+  $("#downloadTxt").addEventListener("click", () => {
+    downloadBlob(new Blob([textTree()], { type: "text/plain;charset=utf-8" }), state.name.replace(/\.zip$/i, "") + "-tree.txt");
+    toast("Text tree downloaded");
+  });
+  $("#extractBtn").addEventListener("click", extract);
+  $("#toggleDates").addEventListener("click", () => {
+    state.showDates = !state.showDates;
+    $("#datesLabel").textContent = state.showDates ? "Hide dates" : "Show dates";
+    renderTree();
+  });
+  $("#toggleSizes").addEventListener("click", () => {
+    state.showSizes = !state.showSizes;
+    $("#sizesLabel").textContent = state.showSizes ? "Hide sizes" : "Show sizes";
+    renderTree();
+  });
+  $("#expandAll").addEventListener("click", () => document.querySelectorAll("#tree li.dir").forEach((li) => li.classList.add("open")));
+  $("#collapseAll").addEventListener("click", () => document.querySelectorAll("#tree li.dir").forEach((li) => li.classList.remove("open")));
+  $("#newZip").addEventListener("click", () => {
+    Object.assign(state, { zip: null, root: null, name: "" });
+    $("#results").classList.remove("show");
+    $("#dropzone").style.display = "";
+  });
+  $("#searchInput").addEventListener("input", (e) => {
+    state.filter = e.target.value.trim().toLowerCase();
+    renderTree();
+  });
+})();
+</script>
+</body>
+</html>
